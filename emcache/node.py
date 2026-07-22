@@ -6,6 +6,7 @@ from typing import Callable, Optional, Union
 
 from ._address import MemcachedHostAddress, MemcachedUnixSocketPath
 from .connection_pool import BaseConnectionContext, ConnectionPool, ConnectionPoolMetrics
+from .protocol import TcpKeepalive
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,7 @@ class Node:
         ssl_extra_ca: Optional[str],
         username: Optional[str],
         password: Optional[str],
+        tcp_keepalive: Optional[TcpKeepalive] = None,
     ) -> None:
 
         # A connection pool starts always in a healthy state
@@ -54,6 +56,7 @@ class Node:
             ssl_extra_ca,
             username,
             password,
+            tcp_keepalive,
         )
         self._closed = False
         logger.debug(f"{self} new node created")

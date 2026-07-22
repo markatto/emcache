@@ -23,6 +23,7 @@ from .default_values import (
     DEFAULT_SSL_VERIFY,
     DEFAULT_TIMEOUT,
 )
+from .protocol import TcpKeepalive
 
 __all__ = (
     "Client",
@@ -43,6 +44,7 @@ __all__ = (
     "Item",
     "MemcachedHostAddress",
     "MemcachedUnixSocketPath",
+    "TcpKeepalive",
     "CommandError",
     "NotFoundCommandError",
     "NotStoredStorageCommandError",

@@ -54,6 +54,7 @@ class TestNode:
             None,
             None,
             None,
+            None,
         )
 
     async def test_close(self, mocker, memcached_host_address):

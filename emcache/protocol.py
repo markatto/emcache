@@ -5,6 +5,7 @@ import asyncio
 import logging
 import re
 import socket
+from dataclasses import dataclass
 from typing import Final, List, Optional, Tuple, Union
 
 from ._address import MemcachedHostAddress, MemcachedUnixSocketPath
@@ -29,6 +30,37 @@ NOT_STORED = b"NOT_STORED"
 NOT_FOUND = b"NOT_FOUND"
 END = b"END"
 VERSION = b"VERSION"
+
+# TCP_KEEPIDLE is the portable name, but macOS calls it TCP_KEEPALIVE.
+TCP_KEEPIDLE = getattr(socket, "TCP_KEEPIDLE", None) or getattr(socket, "TCP_KEEPALIVE", None)
+
+
+@dataclass(frozen=True)
+class TcpKeepalive:
+    """TCP keepalive configuration applied to every connection.
+
+    When provided, `SO_KEEPALIVE` is enabled and after `idle` seconds without
+    traffic the kernel sends a probe every `interval` seconds, giving up the
+    connection as dead - and waking up any pending read - after `count` failed
+    probes. Keepalive traffic also prevents middleboxes that track flows, such
+    as Kubernetes kube-proxy in IPVS mode with its default 900 seconds idle
+    timeout, from silently expiring connections during idle periods, so `idle`
+    should be configured below any such limit.
+
+    Only supported for TCP connections, ignored for Unix socket ones.
+    """
+
+    idle: int
+    interval: int
+    count: int
+
+    def __post_init__(self):
+        if self.idle < 1:
+            raise ValueError("idle must be higher than 0")
+        if self.interval < 1:
+            raise ValueError("interval must be higher than 0")
+        if self.count < 1:
+            raise ValueError("count must be higher than 0")
 
 
 class AutoDiscoveryCommandParser:
@@ -102,10 +134,11 @@ class MemcacheAsciiProtocol(asyncio.Protocol):
     _loop: asyncio.AbstractEventLoop
     _closed: bool
 
-    def __init__(self) -> None:
+    def __init__(self, tcp_keepalive: Optional[TcpKeepalive] = None) -> None:
         self._loop = asyncio.get_running_loop()
         self._transport = None
         self._closed = False
+        self._tcp_keepalive = tcp_keepalive
 
         # Parser is configured during the execution of the command,
         # and will depend on the nature of the command
@@ -116,6 +149,14 @@ class MemcacheAsciiProtocol(asyncio.Protocol):
         sock = transport.get_extra_info("socket")
         if sock.family in (socket.AF_INET, socket.AF_INET6):
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, True)
+            if self._tcp_keepalive is not None:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, True)
+                if TCP_KEEPIDLE is not None:
+                    sock.setsockopt(socket.IPPROTO_TCP, TCP_KEEPIDLE, self._tcp_keepalive.idle)
+                if hasattr(socket, "TCP_KEEPINTVL"):
+                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, self._tcp_keepalive.interval)
+                if hasattr(socket, "TCP_KEEPCNT"):
+                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, self._tcp_keepalive.count)
         logger.debug("Connection made")
 
     def connection_lost(self, exc) -> None:
@@ -309,6 +350,7 @@ async def create_protocol(
     password: Optional[str],
     *,
     timeout: int = None,
+    tcp_keepalive: Optional[TcpKeepalive] = None,
 ) -> MemcacheAsciiProtocol:
     """Create a new connection which supports the Memcache protocol, if timeout is provided
     an `asyncio.TimeoutError` can be raised."""
@@ -329,7 +371,9 @@ async def create_protocol(
         ssl = False
 
     if isinstance(address, MemcachedHostAddress):
-        connect_coro = loop.create_connection(MemcacheAsciiProtocol, host=address.address, port=address.port, ssl=ssl)
+        connect_coro = loop.create_connection(
+            lambda: MemcacheAsciiProtocol(tcp_keepalive=tcp_keepalive), host=address.address, port=address.port, ssl=ssl
+        )
     else:
         connect_coro = loop.create_unix_connection(MemcacheAsciiProtocol, path=address.path, ssl=ssl)
     if timeout is None:

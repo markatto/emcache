@@ -11,7 +11,7 @@ from typing import Callable, Dict, List, Optional, Union
 
 from ._address import MemcachedHostAddress, MemcachedUnixSocketPath
 from .client_errors import AuthenticationError
-from .protocol import MemcacheAsciiProtocol, create_protocol
+from .protocol import MemcacheAsciiProtocol, TcpKeepalive, create_protocol
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +94,7 @@ class ConnectionPool:
         ssl_extra_ca: Optional[str],
         username: Optional[str],
         password: Optional[str],
+        tcp_keepalive: Optional[TcpKeepalive] = None,
     ):
         if max_connections < 1:
             raise ValueError("max_connections must be higher than 0")
@@ -157,6 +158,8 @@ class ConnectionPool:
         # attributes for sasl authentication
         self._username = username
         self._password = password
+
+        self._tcp_keepalive = tcp_keepalive
 
         self._maybe_new_connection_if_current_is_lower_than_min()
 
@@ -249,6 +252,7 @@ class ConnectionPool:
                 username=self._username,
                 password=self._password,
                 timeout=self._connection_timeout,
+                tcp_keepalive=self._tcp_keepalive,
             )
             elapsed = time.monotonic() - start
 

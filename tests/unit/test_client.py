@@ -180,6 +180,7 @@ class TestClient:
             autodiscovery_poll_interval,
             autodiscovery_timeout,
             event_loop,
+            None,
         )
 
     async def test_close(self, client, cluster):
@@ -798,4 +799,6 @@ async def test_create_client_default_values(event_loop, mocker):
         False,
         DEFAULT_AUTODISCOVERY_POLL_INTERVAL,
         DEFAULT_AUTODISCOVERY_TIMEOUT,
+        # No TcpKeepalive provided
+        None,
     )

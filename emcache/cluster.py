@@ -12,6 +12,7 @@ from .base import ClusterEvents, ClusterManagment
 from .client_errors import ClusterNoAvailableNodes
 from .connection_pool import ConnectionPoolMetrics
 from .node import Node
+from .protocol import TcpKeepalive
 from .timeout import OpTimeout
 
 logger = logging.getLogger(__name__)
@@ -93,6 +94,7 @@ class Cluster:
         autodiscovery_poll_interval: float,
         autodiscovery_timeout: float,
         loop: asyncio.AbstractEventLoop,
+        tcp_keepalive: Optional[TcpKeepalive] = None,
     ) -> None:
 
         if not memcached_hosts_address:
@@ -122,6 +124,7 @@ class Cluster:
             ssl_extra_ca,
             username,
             password,
+            tcp_keepalive,
         ]
         self._cluster_managment = _ClusterManagment(self)
         self._events = asyncio.Queue(maxsize=MAX_EVENTS)
@@ -144,6 +147,7 @@ class Cluster:
                     ssl_extra_ca,
                     username,
                     password,
+                    tcp_keepalive,
                 )
                 for memcached_host_address in memcached_hosts_address
             ]

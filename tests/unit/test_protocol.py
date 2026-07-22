@@ -2,12 +2,13 @@
 # Copyright (c) 2020-2024 Pau Freixes
 
 import asyncio
-from unittest.mock import AsyncMock, Mock
+import socket
+from unittest.mock import AsyncMock, Mock, call
 
 import pytest
 
 from emcache import MemcachedHostAddress
-from emcache.protocol import ERROR, OK, MemcacheAsciiProtocol, create_protocol
+from emcache.protocol import ERROR, OK, TCP_KEEPIDLE, MemcacheAsciiProtocol, TcpKeepalive, create_protocol
 
 pytestmark = pytest.mark.asyncio
 
@@ -20,12 +21,52 @@ async def protocol(event_loop):
     return protocol
 
 
+class TestTcpKeepalive:
+    async def test_minimum_idle(self):
+        with pytest.raises(ValueError):
+            TcpKeepalive(idle=0, interval=10, count=3)
+
+    async def test_minimum_interval(self):
+        with pytest.raises(ValueError):
+            TcpKeepalive(idle=60, interval=0, count=3)
+
+    async def test_minimum_count(self):
+        with pytest.raises(ValueError):
+            TcpKeepalive(idle=60, interval=10, count=0)
+
+
 class TestMemcacheAsciiProtocol:
     async def test_connection_made(self, event_loop):
         mock_transport = Mock()
         protocol = MemcacheAsciiProtocol()
         protocol.connection_made(mock_transport)
         assert protocol._transport is mock_transport
+
+    async def test_connection_made_no_tcp_keepalive(self, event_loop):
+        mock_transport = Mock()
+        mock_sock = Mock()
+        mock_sock.family = socket.AF_INET
+        mock_transport.get_extra_info.return_value = mock_sock
+        protocol = MemcacheAsciiProtocol()
+        protocol.connection_made(mock_transport)
+        mock_sock.setsockopt.assert_called_once_with(socket.IPPROTO_TCP, socket.TCP_NODELAY, True)
+
+    async def test_connection_made_tcp_keepalive(self, event_loop):
+        mock_transport = Mock()
+        mock_sock = Mock()
+        mock_sock.family = socket.AF_INET
+        mock_transport.get_extra_info.return_value = mock_sock
+        protocol = MemcacheAsciiProtocol(tcp_keepalive=TcpKeepalive(idle=60, interval=10, count=3))
+        protocol.connection_made(mock_transport)
+        mock_sock.setsockopt.assert_has_calls(
+            [
+                call(socket.IPPROTO_TCP, socket.TCP_NODELAY, True),
+                call(socket.SOL_SOCKET, socket.SO_KEEPALIVE, True),
+                call(socket.IPPROTO_TCP, TCP_KEEPIDLE, 60),
+                call(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10),
+                call(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3),
+            ]
+        )
 
     async def test_connection_lost(self, event_loop):
         mock_transport = Mock()
@@ -518,4 +559,6 @@ async def test_create_protocol(event_loop, mocker):
         password=None,
     )
     assert protocol is protocol_mock
-    loop_mock.create_connection.assert_called_with(MemcacheAsciiProtocol, host="localhost", port=11211, ssl=False)
+    loop_mock.create_connection.assert_called_with(mocker.ANY, host="localhost", port=11211, ssl=False)
+    protocol_factory = loop_mock.create_connection.call_args[0][0]
+    assert isinstance(protocol_factory(), MemcacheAsciiProtocol)

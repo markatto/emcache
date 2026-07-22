@@ -178,6 +178,7 @@ class TestConnectionPool:
             username=None,
             password=None,
             timeout=None,
+            tcp_keepalive=None,
         )
         assert connection_pool.total_connections == min_connections
 
@@ -214,6 +215,7 @@ class TestConnectionPool:
             username=None,
             password=None,
             timeout=1.0,
+            tcp_keepalive=None,
         )
 
     async def test_create_connection_max_observed_latencies(self, event_loop, mocker, not_closed_connection):
@@ -287,6 +289,7 @@ class TestConnectionPool:
                     username=None,
                     password=None,
                     timeout=1.0,
+                    tcp_keepalive=None,
                 ),
                 call(
                     MemcachedHostAddress("localhost", 11211),
@@ -296,6 +299,7 @@ class TestConnectionPool:
                     username=None,
                     password=None,
                     timeout=1.0,
+                    tcp_keepalive=None,
                 ),
             ]
         )
@@ -342,6 +346,7 @@ class TestConnectionPool:
             username=None,
             password=None,
             timeout=1.0,
+            tcp_keepalive=None,
         )
 
         assert connection_pool.total_connections == 0
@@ -543,6 +548,7 @@ class TestConnectionPool:
                     username=None,
                     password=None,
                     timeout=None,
+                    tcp_keepalive=None,
                 ),
                 call(
                     MemcachedHostAddress("localhost", 11211),
@@ -552,6 +558,7 @@ class TestConnectionPool:
                     username=None,
                     password=None,
                     timeout=None,
+                    tcp_keepalive=None,
                 ),
             ]
         )
@@ -605,6 +612,7 @@ class TestConnectionPool:
                     username=None,
                     password=None,
                     timeout=None,
+                    tcp_keepalive=None,
                 ),
                 call(
                     MemcachedHostAddress("localhost", 11211),
@@ -614,6 +622,7 @@ class TestConnectionPool:
                     username=None,
                     password=None,
                     timeout=None,
+                    tcp_keepalive=None,
                 ),
             ]
         )

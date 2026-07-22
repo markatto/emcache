@@ -28,7 +28,7 @@ from .default_values import (
     DEFAULT_TIMEOUT,
 )
 from .node import Node
-from .protocol import DELETED, END, EXISTS, NOT_FOUND, NOT_STORED, OK, STORED, TOUCHED, VERSION
+from .protocol import DELETED, END, EXISTS, NOT_FOUND, NOT_STORED, OK, STORED, TOUCHED, VERSION, TcpKeepalive
 from .timeout import OpTimeout
 
 logger = logging.getLogger(__name__)
@@ -70,6 +70,7 @@ class _Client(Client):
         autodiscovery: bool,
         autodiscovery_poll_interval: float,
         autodiscovery_timeout: float,
+        tcp_keepalive: Optional[TcpKeepalive] = None,
     ) -> None:
 
         if not node_addresses:
@@ -93,6 +94,7 @@ class _Client(Client):
             autodiscovery_poll_interval,
             autodiscovery_timeout,
             self._loop,
+            tcp_keepalive,
         )
         self._timeout = timeout
         self._closed = False
@@ -898,6 +900,7 @@ async def create_client(
     autodiscovery: bool = False,
     autodiscovery_poll_interval: float = DEFAULT_AUTODISCOVERY_POLL_INTERVAL,
     autodiscovery_timeout: float = DEFAULT_AUTODISCOVERY_TIMEOUT,
+    tcp_keepalive: Optional[TcpKeepalive] = None,
 ) -> Client:
     """Factory for creating a new `emcache.Client` instance.
 
@@ -953,6 +956,12 @@ async def create_client(
     By default, 60s.
 
     `autodiscovery_timeout` the timeout for the `config get cluster` command. By default, 5s.
+
+    `tcp_keepalive` By default None, meaning no TCP keepalive probes are sent - the operating
+    system default. When a `TcpKeepalive` instance is provided its values are applied to every
+    TCP connection, keeping idle connections alive through middleboxes that silently expire
+    idle flows and detecting dead connections without waiting for an operation timeout. Ignored
+    for Unix socket connections.
     """
     # check SSL availability earlier, protocol which is the one that will use
     # it when connections are created in background won't need to deal with this
@@ -986,6 +995,7 @@ async def create_client(
         autodiscovery,
         autodiscovery_poll_interval,
         autodiscovery_timeout,
+        tcp_keepalive,
     )
 
     if autodiscovery:

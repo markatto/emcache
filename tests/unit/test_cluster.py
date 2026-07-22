@@ -217,6 +217,7 @@ class TestCluster:
                     None,
                     None,
                     None,
+                    None,
                 ),
                 call(
                     memcached_host_address_2,
@@ -227,6 +228,7 @@ class TestCluster:
                     cluster._on_node_healthy_status_change_cb,
                     False,
                     False,
+                    None,
                     None,
                     None,
                     None,
@@ -268,7 +270,7 @@ class TestCluster:
 
         node_class.assert_has_calls(
             [
-                call(memcached_host_address_1, 1, 1, None, 5, None, False, False, None, None, None),
+                call(memcached_host_address_1, 1, 1, None, 5, None, False, False, None, None, None, None),
                 call(
                     memcached_host_address_2,
                     1,
@@ -278,6 +280,7 @@ class TestCluster:
                     cluster._on_node_healthy_status_change_cb,
                     False,
                     False,
+                    None,
                     None,
                     None,
                     None,
@@ -335,6 +338,7 @@ class TestCluster:
                     cluster._on_node_healthy_status_change_cb,
                     False,
                     False,
+                    None,
                     None,
                     None,
                     None,
